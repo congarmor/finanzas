@@ -2081,7 +2081,7 @@ function openForm(id, duplicate = false){
       <div class="fr"><label>Importe</label><div class="money-wrap"><input id="f_amt" class="big" type="text" inputmode="numeric" autocomplete="off" data-money="1" value="${orig ? moneyInputFormat(Math.round(Math.abs(orig.amount)*100)) : ''}" placeholder="0,00"><span class="currency">€</span></div></div>
       <div class="fr"><label>Fecha</label><input id="f_date" type="date" value="${orig && !duplicate ? orig.date : todayStr()}"></div>
       <div class="fr"><label id="lbl_acc">Cuenta</label><select id="f_acc">${accOpts(from)}</select></div>
-      <div class="fr hide" id="row_inv_sym"><label>Ticker / ISIN</label><input id="f_inv_sym" type="text" placeholder="Ej. SAN.MC, BBVA.MC (vacío si es manual)" style="text-transform:uppercase"></div><div class="fr hide" id="row_inv_sh"><label>Títulos / Part.</label><input id="f_inv_sh" type="text" inputmode="decimal" placeholder="Ej. 810 o 12,54"></div><div class="fr hide" id="row_inv_pr"><label>Precio actual (€)</label><input id="f_inv_pr" type="text" inputmode="decimal" placeholder="Opcional (si difiere del coste)"></div><div class="fr hide" id="row_to"><label>Hacia</label><select id="f_to">${accOpts(to)}</select></div>
+      <div class="fr hide" id="row_inv_sym"><label>Ticker / ISIN</label><input id="f_inv_sym" type="text" placeholder="Ej. SAN.MC, BBVA.MC (vacío si es manual)" style="text-transform:uppercase"></div><div class="fr hide" id="row_inv_sh"><label>Títulos / Part.</label><input id="f_inv_sh" type="text" inputmode="decimal" placeholder="Ej. 810 o 12,54"></div><div class="fr hide" id="row_inv_pr"><label>Precio acción (€)</label><input id="f_inv_pr" type="text" inputmode="decimal" placeholder="Opcional (se busca en bolsa)"></div><div class="fr hide" id="row_inv_acc"><label>Cuenta Inversión</label><select id="f_inv_acc">${ordered().filter(a=>a.type==="inversion"&&!a.archived).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("") || accOpts(from)}</select></div><div class="fr hide" id="row_to"><label>Hacia</label><select id="f_to">${accOpts(to)}</select></div>
       <div class="fr" id="row_cat"><label>Categoría</label><button type="button" class="pkbtn${orig && orig.category ? '' : ' none'}" id="f_cat_b" data-pkopen="f_cat">${catBtn(orig ? orig.category : null)}</button><input type="hidden" id="f_cat" value="${orig && orig.category != null ? orig.category : ''}"></div>
       <div class="fr" id="row_pay"><label>Beneficiario</label><button type="button" class="pkbtn ${orig && orig.payee ? '' : 'none'}" id="f_pay_b" data-benopen="1">${esc(orig && orig.payee ? orig.payee : 'Elegir beneficiario')} ›</button><input type="hidden" id="f_pay" value="${esc(orig ? orig.payee || '' : '')}"></div>
       <div class="fr"><label>Nota</label><textarea id="f_note" rows="3" placeholder="Opcional">${esc(orig ? orig.note || '' : '')}</textarea></div>
@@ -2098,7 +2098,7 @@ function formUI(){
   document.querySelectorAll('#kind button').forEach(b => b.classList.toggle('on', b.dataset.k === FK));
   const tr = FK === 'transferencia';
   $('#row_to').classList.toggle('hide', !tr);
-  const rb = FK === 'reembolso'; const inv = FK === 'inversion'; $("#row_inv_p").classList.toggle("hide", !inv); $("#row_inv_sym").classList.toggle("hide", !inv); $("#row_inv_sh").classList.toggle("hide", !inv); $("#row_inv_pr").classList.toggle("hide", !inv);
+  const rb = FK === 'reembolso'; const inv = FK === 'inversion'; $("#row_inv_p").classList.toggle("hide", !inv); $("#row_inv_sym").classList.toggle("hide", !inv); $("#row_inv_sh").classList.toggle("hide", !inv); $("#row_inv_pr").classList.toggle("hide", !inv); $("#row_inv_acc").classList.toggle("hide", !inv); $("#lbl_acc").textContent = inv ? "Cuenta pago (origen)" : tr ? "Desde" : "Cuenta";
   $('#row_cat').classList.toggle('hide', tr || rb || inv || FSPL !== null); $('#row_pay').classList.toggle('hide', tr || rb || inv);
   $('#row_pay').classList.toggle('hide', tr || rb);
   $('#row_ref_box').classList.toggle('hide', !rb);
@@ -2159,7 +2159,21 @@ async function saveForm(){
   const cat = Number($('#f_cat').value) || null;
   const pay = $('#f_pay').value.trim() || null;
   if (pay && !(S.payees || []).includes(pay)) S.payees = [...(S.payees || []), pay];
-  if(FK==='inversion'){const sh=parseFloat(String($("#f_inv_sh").value||"").replace(",","."));if(!(sh>0)){avisar("Introduce los títulos o participaciones");return;}const sym=String($("#f_inv_sym").value||"").trim().toUpperCase();const pr=parseFloat(String($("#f_inv_pr").value||"").replace(",","."));S.holdings=S.holdings||[];S.holdings.push({id:newId(S.holdings),account:acc,name:desc||sym||"Inversión",symbol:sym||undefined,shares:sh,price:pr>0?pr:(amt/sh),cost:amt,priceDate:date});save();closeForm();render();if(sym)updatePrices();return;}let refId = null;
+  if(FK==='inversion'){
+  const sh=parseFloat(String($("#f_inv_sh").value||"").replace(",","."));
+  if(!(sh>0)){avisar("Introduce los títulos o participaciones");return;}
+  const sym=String($("#f_inv_sym").value||"").trim().toUpperCase();
+  const pr=parseFloat(String($("#f_inv_pr").value||"").replace(",","."));
+  const invAcc=Number($("#f_inv_acc").value)||acc;
+  const nid=newId(S.transactions);
+  S.transactions.push({id:nid, date, amount:-amt, account:acc, type:"transferencia", category:null, splits:null, payee:null, desc:"Compra " + (desc||sym) + " (" + sh + " tít.)", note, transferAccount:invAcc, pair:null, reconciled:true});
+  touch("tx", nid);
+  S.holdings=S.holdings||[];
+  S.holdings.push({id:newId(S.holdings),account:invAcc,name:desc||sym||"Inversión",symbol:sym||undefined,shares:sh,price:pr>0?pr:(amt/sh),cost:amt,priceDate:date});
+  reindex();save();closeForm();render();
+  if(sym)updatePrices();
+  return;
+}let refId = null;
   if (FK === 'reembolso') {
     refId = refIdFromLabel($('#f_ref').value);
     const ex = refId != null ? txMap.get(refId) : null;
