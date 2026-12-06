@@ -2230,6 +2230,7 @@ function openAccForm(id){
       <div class="fr"><label>En patrimonio</label><input id="a_inc" type="checkbox" ${!a || a.inNetWorth ? 'checked' : ''} style="flex:none;width:22px;height:22px"></div>
       <div class="fr"><label>Archivada</label><input id="a_arch" type="checkbox" ${a && a.archived ? 'checked' : ''} style="flex:none;width:22px;height:22px"></div>
     </div>
+    ${a ? `<div class="fld"><div class="fr" style="justify-content:center"><button type="button" class="btn danger" onclick="if(confirm('¿Eliminar definitivamente la cuenta \'${esc(a.name)}\' y sus posiciones?')){S.accounts=S.accounts.filter(x=>x.id!==${a.id});S.holdings=(S.holdings||[]).filter(x=>x.account!==${a.id});S.transactions=S.transactions.filter(x=>x.account!==${a.id}&&x.transferAccount!==${a.id});reindex();save();closeForm();render();}">Eliminar cuenta definitivamente</button></div></div>` : ``}
     <div class="empty">Una cuenta archivada se conserva con todo su historial, pero no suma. Para cerrarla, márcala como archivada. Si no quieres que sume al patrimonio sin cerrarla, desmarca «En patrimonio».</div>
     <div style="height:28px"></div>`;
   $('#ov').classList.add('on');
@@ -2575,8 +2576,12 @@ async function editPrice(id){
       render();
     }
   }
-  const v = await uiPrompt('Precio actual de ' + h.name + ' (€ por acción)', String(h.price).replace('.', ','));
+  const v = await uiPrompt('Precio actual de ' + h.name + ' (€). Escribe 0 o BORRAR para eliminarla:', String(h.price).replace('.', ','));
   if (v == null) return;
+  if (String(v).trim().toUpperCase() === "BORRAR" || String(v).trim() === "0") {
+    S.holdings = (S.holdings || []).filter(x => x.id !== id);
+    save(); render(); avisar("Posición eliminada"); return;
+  }
   const p = parseFloat(v.replace(',', '.'));
   if (!(p > 0)) { avisar('Precio no válido'); return; }
   h.price = p; h.priceDate = todayStr(); save(); render();
