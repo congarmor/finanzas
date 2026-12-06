@@ -2231,9 +2231,18 @@ function openAccForm(id){
       <div class="fr"><label>Archivada</label><input id="a_arch" type="checkbox" ${a && a.archived ? 'checked' : ''} style="flex:none;width:22px;height:22px"></div>
     </div>
     ${a ? `<div class="fld"><div class="fr" style="justify-content:center"><button type="button" class="btn danger" onclick="if(confirm('¿Eliminar definitivamente la cuenta \'${esc(a.name)}\' y sus posiciones?')){S.accounts=S.accounts.filter(x=>x.id!==${a.id});S.holdings=(S.holdings||[]).filter(x=>x.account!==${a.id});S.transactions=S.transactions.filter(x=>x.account!==${a.id}&&x.transferAccount!==${a.id});reindex();save();closeForm();render();}">Eliminar cuenta definitivamente</button></div></div>` : ``}
+    ${a ? `<div class="fld"><div class="fr" style="justify-content:center"><button type="button" class="btn danger" id="btn_del_acc_full">Eliminar cuenta definitivamente</button></div></div>` : ``}
     <div class="empty">Una cuenta archivada se conserva con todo su historial, pero no suma. Para cerrarla, márcala como archivada. Si no quieres que sume al patrimonio sin cerrarla, desmarca «En patrimonio».</div>
     <div style="height:28px"></div>`;
   $('#ov').classList.add('on');
+  const bdel = document.getElementById('btn_del_acc_full');
+  if (bdel && a) bdel.onclick = async () => {
+    if (!await uiConfirm('¿Eliminar definitivamente la cuenta ' + a.name + ' y todas sus posiciones?', 'Eliminar cuenta', 'Eliminar')) return;
+    S.accounts = S.accounts.filter(x => x.id !== a.id);
+    S.holdings = (S.holdings || []).filter(x => x.account !== a.id);
+    S.transactions = S.transactions.filter(x => x.account !== a.id && x.transferAccount !== a.id);
+    reindex(); save(); closeForm(); render();
+  };
 }
 function saveAcc(){
   const name = $('#a_name').value.trim();
