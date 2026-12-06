@@ -1171,7 +1171,7 @@ function viewMoves(){
   h += `<div id="mfilters">${moreFiltersHtml()}</div>`;
   h += `<div style="padding:0 14px 4px"><label class="filter-toggle"><input type="checkbox" id="nocat" ${f.nocat ? 'checked' : ''}> Solo movimientos sin categoría</label><button class="btn" data-act="tpopen" style="padding:4px 0">🔍 Buscar traspasos entre mis cuentas</button></div>`;
   if (f.range || f.accset) h += `<div class="banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Filtro de la comparativa${f.range ? ': ' + esc(fmtDate(f.range[0]) + ' a ' + fmtDate(f.range[1])) : ''}${f.accset ? ' · ' + f.accset.size + ' cuentas' : ''}</span><button class="btn" data-act="clrcmpfilter">Quitar</button></div>`;
-  const hasSearch = hasMoveSearch();
+  const hasSearch = hasMoveSearch() || selMode;
   h += `<div id="qsum">${hasSearch ? qSummary() : ''}</div>`;
   if (selMode) h += selBar();
   h += `<div id="list">${listHtml}</div>`;
@@ -1185,7 +1185,7 @@ function moveList(){
     const asc = S.transactions.filter(t => t.account === f.account).sort(byAsc);
     asc.forEach(t => { if (isFuture(t)) return; run += t.amount; runMap.set(t.id, run); });
     list = asc;
-  } else if (hasMoveSearch()) {
+  } else if (hasMoveSearch() || selMode) {
     list = S.transactions.slice();
   } else {
     list = S.transactions.filter(t => t.date.slice(0,7) === f.month);
