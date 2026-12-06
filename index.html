@@ -1188,7 +1188,7 @@ function moveList(){
   } else if (hasMoveSearch() || selMode) {
     list = S.transactions.slice();
   } else {
-    list = S.transactions.filter(t => t.date.slice(0,7) === f.month);
+    list = selMode ? S.transactions.slice() : S.transactions.filter(t => t.date.slice(0,7) === f.month);
   }
   if (hasMoveSearch()) {
     list = searchFilter(list, f.q, f.field);
@@ -1284,16 +1284,18 @@ function searchFilter(list, q, field){
   if (!q) return list;
   const nq = nrm(q);
   const words = x => x.split(/\s+/).map(w => w.replace(/[^a-z0-9]+/g,'')).filter(Boolean);
-  const byWords = (text, loose) => { const hay = ' ' + nrm(text).replace(/[^a-z0-9]+/g,' ') + ' '; return words(nq).every(w => (loose || w.length > 4) ? hay.includes(loose ? w : ' '+w) : hay.includes(' '+w+' ')); };
+  const byWords = (text) => { const hay = nrm(text).replace(/[^a-z0-9]+/g,' '); return words(nq).every(w => hay.includes(w)); };
   return list.filter(t => {
     const acc = accMap.get(t.account);
     switch (field) {
       case 'note': return words(nq).every(w => nrm(noteOf(t)).includes(w));
-      case 'cat': return byWords(catText(t), true);
-      case 'acc': return byWords(acc ? acc.name : '', true);
+      case 'cat': return byWords(catText(t));
+      case 'acc': return byWords(acc ? acc.name : '');
       case 'amount': {
+        const isNeg = /^[-−]/.test(q);
+        if (isNeg && !(Number(t.amount) < 0)) return false;
         const digits = q.replace(/[^0-9]/g,'');
-        if (!digits) return false;
+        if (!digits) return isNeg ? Number(t.amount) < 0 : false;
         const abs = Math.abs(Number(t.amount)||0);
         const cents = String(Math.round(abs*100));
         const euro = String(Math.trunc(abs));
