@@ -735,7 +735,8 @@ function holdingText(x){
   const priceDate = x.priceDate ? fmtDate(x.priceDate) : 'Precio manual';
   let amt = money(val);
   if (x.cost) {
-    const g = val - x.cost, gp = g / x.cost * 100;
+    const g = x.gainBanco != null ? x.gainBanco : val - x.cost;
+    const gp = x.pctBanco != null ? x.pctBanco : g / x.cost * 100;
     amt += `<small class="${trend(g)}">${g > 0 ? '▲' : g < 0 ? '▼' : ''} ${fmtSigned(g,2)} € (${fmtSigned(gp,1)} %) vs compra</small>`;
   }
   return {mid, line2, priceDate, amt};
